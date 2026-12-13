@@ -6,7 +6,7 @@ Play the committed page: `dist/index.html`.
 
 GitHub Pages, once the pages workflow is enabled, serves that directory at <https://robertboettchersf.github.io/ada-arena-sim/>.
 
-Commit-pinned test link: filled in after the page commit.
+Commit-pinned test link: https://rawcdn.githack.com/RobertBoettcherSF/ada-arena-sim/28dae1ce23756d23fa861afcf0d9e4888103b090/dist/index.html
 
 ## Run the tests
 
