@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>The Lantern Cull</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f4efe6;
+  --ink: #1c1915;
+  --muted: #5c564c;
+  --rule: #d5cbb8;
+  --copper: #8c3d2b;
+  --moss: #243f34;
+  --card: #fffdf8;
+  --fallen: #8d867c;
+  --band: #1c1915;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 17px/1.45 "Palatino Linotype", Palatino, Georgia, serif;
+}
+header, button, select, input { font-family: system-ui, sans-serif; }
+header {
+  background: var(--band);
+  color: #f4efe6;
+  padding: 14px 16px 12px;
+}
+.mast { letter-spacing: 0.14em; font-size: 12px; text-transform: uppercase; opacity: 0.75; }
+h1 { font-family: Georgia, serif; font-weight: 500; font-size: 2rem; margin: 2px 0 8px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button, select, input {
+  font: inherit;
+  min-height: 44px;
+  color: inherit;
+}
+button {
+  background: #fffdf8;
+  color: var(--ink);
+  border: 1px solid #8a8175;
+  border-radius: 4px;
+  padding: 6px 12px;
+}
+header button { background: transparent; color: #f4efe6; border-color: #8a8175; }
+button[aria-pressed="true"] { outline: 2px solid #e0b15a; }
+button:disabled { opacity: 0.45; }
+.flag { width: 22px; height: 14px; vertical-align: middle; }
+#stamp { font-family: ui-monospace, monospace; font-size: 12px; opacity: 0.8; }
+main { padding: 12px 16px 32px; max-width: 1100px; margin: 0 auto; }
+.blurb { margin: 8px 0 12px; }
+.stats { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin: 8px 0; }
+.stats strong { font-variant-numeric: tabular-nums; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--moss);
+  padding: 8px;
+  text-align: left;
+  font: inherit;
+  min-height: 44px;
+  width: 100%;
+}
+.card.sel { outline: 2px solid var(--copper); }
+.card.dead { color: var(--fallen); border-left-color: var(--fallen); }
+.card .who { font-weight: 600; }
+.card .meta, .muted { color: var(--muted); font-size: 0.92rem; }
+.card.dead .who { text-decoration: line-through; }
+#log, #recap, .panel, #slip {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: 10px 12px;
+}
+#log { max-height: 420px; overflow: auto; margin-top: 8px; }
+.entry { margin: 0 0 6px; }
+.entry.mark { color: var(--copper); font-variant: small-caps; letter-spacing: 0.04em; }
+.entry.recap { border-top: 1px solid var(--rule); padding-top: 6px; }
+#slip h2, .panel h2 { font-family: Georgia, serif; font-size: 1.2rem; margin: 0 0 8px; }
+label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-family: system-ui, sans-serif; font-size: 0.95rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+#status { min-height: 1.4em; }
+#expect, #crash, #stale { border: 1px solid var(--copper); background: #fff8f2; padding: 8px; margin: 8px 0; }
+textarea { width: 100%; min-height: 64px; font: inherit; }
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; }
+  h1 { font-size: 1.6rem; }
+}
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="mast" data-i18n="mast">The Pale Seat Gazette</div>
+  <h1 data-i18n="title">The Lantern Cull</h1>
+  <div class="tools">
+    <span id="langs"></span>
+    <button id="sound" type="button" aria-pressed="true"></button>
+    <button id="debug" type="button" data-i18n="debug">Debug</button>
+    <span id="stamp">__STAMP__</span>
+  </div>
+</header>
+<main>
+  <p class="blurb" data-i18n="blurb"></p>
+  <div class="stats">
+    <span><span data-i18n="season">Season</span> <strong id="season">1</strong></span>
+    <span><span data-i18n="points">Points</span> <strong id="points">1000</strong></span>
+    <span><span data-i18n="alive">Still standing</span> <strong id="alive">24</strong></span>
+    <label><span data-i18n="seed">Seed</span>
+      <input id="seed" type="number" min="0" step="1" value="1">
+    </label>
+  </div>
+  <div class="row">
+    <button id="tabcull" type="button" aria-pressed="true" data-i18n="tabcull">Cull</button>
+    <button id="tabrecords" type="button" data-i18n="tabrecords">Records</button>
+    <button id="tabbets" type="button" data-i18n="tabbets">Bets</button>
+  </div>
+  <p id="status" role="status"></p>
+  <div id="stale" hidden><span data-i18n="stale"></span></div>
+  <div id="crash" hidden>
+    <p data-i18n="crash"></p>
+    <button id="crashdl" type="button" data-i18n="crashdl"></button>
+    <button id="crashhide" type="button" data-i18n="dismiss"></button>
+  </div>
+  <div id="expect" hidden>
+    <p data-i18n="expected_help"></p>
+    <textarea id="expected" maxlength="160"></textarea>
+    <button id="expectgo" type="button" data-i18n="download_debug"></button>
+  </div>
+  <div id="replay" hidden class="panel">
+    <p id="replaytext"></p>
+    <button id="replayback" type="button" data-i18n="back"></button>
+  </div>
+  <section id="cullview">
+    <div class="layout">
+      <div>
+        <div class="row">
+          <button id="useseed" type="button" data-i18n="useseed"></button>
+          <button id="reroll" type="button"></button>
+          <button id="begin" type="button" data-i18n="begin"></button>
+          <button id="step" type="button" data-i18n="step"></button>
+          <button id="daybtn" type="button" data-i18n="daybtn"></button>
+          <button id="runall" type="button" data-i18n="runall"></button>
+          <button id="sponsor" type="button"></button>
+        </div>
+        <p id="phase" class="muted"></p>
+        <div id="winner" hidden class="panel"></div>
+        <div id="recap" hidden></div>
+        <div id="log"></div>
+        <div id="grid"></div>
+      </div>
+      <aside id="slip">
+        <h2 data-i18n="slip">Bet slip</h2>
+        <p id="pick" class="muted" data-i18n="pick"></p>
+        <label><span data-i18n="market"></span>
+          <select id="market">
+            <option value="1" data-i18n="outright"></option>
+            <option value="2" data-i18n="top3"></option>
+            <option value="3" data-i18n="survive"></option>
+          </select>
+        </label>
+        <label id="daylab"><span data-i18n="dayn"></span>
+          <select id="dayn">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+          </select>
+        </label>
+        <label><span data-i18n="stake"></span>
+          <input id="stake" type="number" min="10" step="10" value="50">
+        </label>
+        <p id="quote"></p>
+        <button id="place" type="button" data-i18n="place"></button>
+        <h2 data-i18n="openbets">Open bets</h2>
+        <div id="openbets"></div>
+      </aside>
+    </div>
+  </section>
+  <section id="recordsview" hidden>
+    <div class="panel">
+      <h2 data-i18n="hof"></h2>
+      <div id="victors"></div>
+      <h2 data-i18n="districts"></h2>
+      <div id="districts"></div>
+      <h2 data-i18n="past"></h2>
+      <div id="past"></div>
+    </div>
+  </section>
+  <section id="betsview" hidden>
+    <div class="panel">
+      <h2 data-i18n="bethist"></h2>
+      <div id="bethist"></div>
+    </div>
+  </section>
+  <details>
+    <summary data-i18n="aboutsum"></summary>
+    <p data-i18n="about"></p>
+  </details>
+</main>
+<script>
+"use strict";
+const STAMP = "__STAMP__";
+const WASM = "__WASM_BASE64__";
+const KEY = "cull.world.v1";
+const STR = {
+  "en-GB": {
+    mast: "The Pale Seat Gazette", title: "The Lantern Cull",
+    blurb: "Each year the Pale Seat of the Aurelian Compact calls two youths from every district into the Glasswarren. Bet your points, send a supply drop, and keep the record.",
+    sound_on: "Sound on", sound_off: "Sound off", debug: "Debug",
+    season: "Season", points: "Points", alive: "Still standing", seed: "Seed",
+    tabcull: "Cull", tabrecords: "Records", tabbets: "Bets",
+    useseed: "Use seed", begin: "Open the Glasswarren", next: "Next season", step: "Next phase",
+    daybtn: "Next day", runall: "Run to the end",
+    slip: "Bet slip", pick: "Choose a tribute, then set the stake.",
+    market: "Market", outright: "Outright winner", top3: "Top three", survive: "Survives the day",
+    dayn: "Day", stake: "Stake", place: "Place bet", openbets: "Open bets",
+    sponsor: "Sponsor drop", reroll: "Reroll field",
+    hof: "Victors", districts: "Districts", past: "Past culls", bethist: "Bet history",
+    back: "Back to the present", replay: "Replay",
+    expected_help: "What did you expect?", download_debug: "Download debug report",
+    crash: "The last visit did not end cleanly.", crashdl: "Download crash report", dismiss: "Dismiss",
+    stale: "A newer build is on main. Reload the latest page.",
+    aboutsum: "About the Compact",
+    about: "Halcyon Spire houses the Pale Seat. Twelve districts send a pair into the Glasswarren for the Lantern Cull. The record keeps every victor. Points are yours alone, stored in this browser.",
+    none: "Nothing here yet.", won: "won", lost: "lost", open: "open",
+    wins: "Wins", best: "Best kills", seasons_n: "Seasons",
+    morning: "morning", night: "night", with: "with",
+    rating: "rating", kills: "kills", odds: "odds", fallen: "fallen", day: "Day",
+    err2: "Not available just now.", err3: "Not enough points.", err4: "That tribute cannot take this.",
+    err5: "The book will not take that bet.", err7: "The saved record could not be read.",
+    armed: "A supply drop is armed for the next phase.",
+    winner: "The Pale Seat records {a} of {d}.",
+    haz: ["", "a frost vent", "shard rain", "a flood cistern", "an ember dune", "spore mist", "a fallen gallery"],
+    d: [
+      "Brinevane — kelp-steel fisheries on a cold shelf",
+      "Korvath — icebreaker yards under a long dark",
+      "Harrowen — peat archives and radio masts in the fog",
+      "Veldthain — grain engines and wind-silos",
+      "Nimrel — canal locks and clockwork",
+      "Cindralor — foundry glass and furnace heat",
+      "Lumenfeld — high lens-foundries",
+      "Mariselle — river dyes and scent chemistry",
+      "Solenne — solar salt and terrace groves",
+      "Pyrentha — copper seams and kiln ceramics",
+      "Ashenholt — resin mills and the bowyer guilds",
+      "Calderune — geothermal forges in black stone"
+    ],
+    ev: {
+      1: "The Lantern Cache opens in the Glasswarren. The field scatters.",
+      2: "Day {day}, morning. Light comes through the glass.",
+      3: "Day {day}, night. The warren cools.",
+      4: "{a} and {b} share a watch.",
+      5: "{a} wounds {b}.",
+      6: "{a} strikes down {b}.",
+      7: "{a} is caught by {h}.",
+      8: "{h} takes {a}.",
+      9: "{a} finds a cache of rations.",
+      10: "A sponsored drop reaches {a}.",
+      11: "{a} turns on {b}.",
+      12: "{a} keeps to the shade.",
+      13: "{a} takes a ration from {b}.",
+      14: "End of day {day}. The fallen: {list}.",
+      15: "{a} of {d} is the last one standing. Kills: {k}.",
+      16: "The warren seals. {a} does not leave."
+    }
+  },
+  de: {
+    mast: "Amtsblatt des Pale Seat", title: "The Lantern Cull",
+    blurb: "Jedes Jahr ruft der Pale Seat des Aurelian Compact zwei Jugendliche aus jedem Bezirk in den Glasswarren. Setzen Sie Punkte, schicken Sie eine Versorgung und führen Sie das Verzeichnis.",
+    sound_on: "Ton an", sound_off: "Ton aus", debug: "Debug",
+    season: "Saison", points: "Punkte", alive: "Noch im Feld", seed: "Startwert",
+    tabcull: "Cull", tabrecords: "Verzeichnis", tabbets: "Wetten",
+    useseed: "Startwert nehmen", begin: "Den Glasswarren öffnen", next: "Nächste Saison", step: "Nächste Phase",
+    daybtn: "Nächster Tag", runall: "Bis zum Ende",
+    slip: "Wettschein", pick: "Wählen Sie einen Teilnehmer und den Einsatz.",
+    market: "Markt", outright: "Gesamtsieg", top3: "Erste drei", survive: "Übersteht den Tag",
+    dayn: "Tag", stake: "Einsatz", place: "Wette setzen", openbets: "Offene Wetten",
+    sponsor: "Versorgung schicken", reroll: "Feld neu auslosen",
+    hof: "Sieger", districts: "Bezirke", past: "Frühere Culls", bethist: "Wettverlauf",
+    back: "Zurück in die Gegenwart", replay: "Nachspielen",
+    expected_help: "Was hatten Sie erwartet?", download_debug: "Debug-Bericht laden",
+    crash: "Der letzte Besuch endete nicht sauber.", crashdl: "Absturzbericht laden", dismiss: "Schließen",
+    stale: "Auf main liegt ein neuerer Stand. Laden Sie die neueste Seite.",
+    aboutsum: "Über den Compact",
+    about: "Halcyon Spire ist der Sitz des Pale Seat. Zwölf Bezirke schicken ein Paar in den Glasswarren zur Lantern Cull. Das Verzeichnis behält jeden Sieger. Die Punkte gehören nur Ihnen und bleiben in diesem Browser.",
+    none: "Hier ist noch nichts.", won: "gewonnen", lost: "verloren", open: "offen",
+    wins: "Siege", best: "Beste", seasons_n: "Saisons",
+    morning: "Morgen", night: "Nacht", with: "mit",
+    rating: "Wert", kills: "Siege im Feld", odds: "Quote", fallen: "gefallen", day: "Tag",
+    err2: "Das geht gerade nicht.", err3: "Zu wenig Punkte.", err4: "Dieser Teilnehmer kann das nicht annehmen.",
+    err5: "Das Buch nimmt diese Wette nicht an.", err7: "Der gespeicherte Stand ließ sich nicht lesen.",
+    armed: "Eine Versorgung liegt für die nächste Phase bereit.",
+    winner: "Der Pale Seat verzeichnet {a} aus {d}.",
+    haz: ["", "ein Frostschlot", "Scherbenregen", "eine Flutzisterne", "eine Glutdüne", "Sporennebel", "ein eingestürzter Gang"],
+    d: [
+      "Brinevane — Kelchstahl und Fischfang auf kaltem Schelf",
+      "Korvath — Eisbrecherwerften in der langen Dunkelheit",
+      "Harrowen — Torfarchive und Funkmasten im Nebel",
+      "Veldthain — Korntreiber und Windsilos",
+      "Nimrel — Kanalschleusen und Uhrwerk",
+      "Cindralor — Gießglas und Ofenhitze",
+      "Lumenfeld — Linsenhöfe in der Höhe",
+      "Mariselle — Flussfarben und Duftchemie",
+      "Solenne — Sonnensalz und Terrassengärten",
+      "Pyrentha — Kupferadern und Brennöfen",
+      "Ashenholt — Harzmühlen und Bogenbauer",
+      "Calderune — Erdwärmeschmieden im schwarzen Stein"
+    ],
+    ev: {
+      1: "Der Lantern Cache öffnet sich im Glasswarren. Das Feld stiebt auseinander.",
+      2: "Tag {day}, Morgen. Licht fällt durch das Glas.",
+      3: "Tag {day}, Nacht. Der Warren kühlt ab.",
+      4: "{a} und {b} teilen sich die Wache.",
+      5: "{a} verletzt {b}.",
+      6: "{a} streckt {b} nieder.",
+      7: "{a} gerät in {h}.",
+      8: "{h} holt {a}.",
+      9: "{a} findet einen Vorrat.",
+      10: "Eine bezahlte Versorgung erreicht {a}.",
+      11: "{a} wendet sich gegen {b}.",
+      12: "{a} bleibt im Schatten.",
+      13: "{a} nimmt {b} eine Ration ab.",
+      14: "Ende von Tag {day}. Gefallen: {list}.",
+      15: "{a} aus {d} steht als Letztes. Niederstrecken: {k}.",
+      16: "Der Warren schließt sich. {a} kommt nicht heraus."
+    }
+  },
+  es: {
+    mast: "Gaceta del Pale Seat", title: "The Lantern Cull",
+    blurb: "Cada año el Pale Seat del Aurelian Compact llama a dos jóvenes de cada distrito al Glasswarren. Apueste sus puntos, envíe un suministro y guarde el registro.",
+    sound_on: "Sonido activado", sound_off: "Sonido desactivado", debug: "Depurar",
+    season: "Temporada", points: "Puntos", alive: "En pie", seed: "Semilla",
+    tabcull: "Cull", tabrecords: "Registros", tabbets: "Apuestas",
+    useseed: "Usar semilla", begin: "Abrir el Glasswarren", next: "Temporada siguiente", step: "Siguiente fase",
+    daybtn: "Siguiente día", runall: "Hasta el final",
+    slip: "Boleto", pick: "Elija un participante y la puesta.",
+    market: "Mercado", outright: "Ganador absoluto", top3: "Tres primeros", survive: "Supera el día",
+    dayn: "Día", stake: "Puesta", place: "Apostar", openbets: "Apuestas abiertas",
+    sponsor: "Enviar suministro", reroll: "Volver a sortear",
+    hof: "Vencedores", districts: "Distritos", past: "Culls anteriores", bethist: "Historial de apuestas",
+    back: "Volver al presente", replay: "Repetir",
+    expected_help: "¿Qué esperaba?", download_debug: "Descargar informe de depuración",
+    crash: "La visita anterior no terminó bien.", crashdl: "Descargar informe de fallo", dismiss: "Cerrar",
+    stale: "Hay una versión más nueva en main. Recargue la página más reciente.",
+    aboutsum: "Sobre el Compact",
+    about: "Halcyon Spire alberga al Pale Seat. Doce distritos envían una pareja al Glasswarren para la Lantern Cull. El registro guarda a cada vencedor. Los puntos son solo suyos y se quedan en este navegador.",
+    none: "Aquí no hay nada todavía.", won: "ganada", lost: "perdida", open: "abierta",
+    wins: "Victorias", best: "Mejor", seasons_n: "Temporadas",
+    morning: "mañana", night: "noche", with: "con",
+    rating: "valor", kills: "derribos", odds: "cuota", fallen: "caído", day: "Día",
+    err2: "Ahora mismo no se puede.", err3: "No hay puntos suficientes.", err4: "Ese participante no puede aceptarlo.",
+    err5: "La casa no acepta esa apuesta.", err7: "No se pudo leer el registro guardado.",
+    armed: "Un suministro queda listo para la fase siguiente.",
+    winner: "El Pale Seat inscribe a {a} de {d}.",
+    haz: ["", "una boca de escarcha", "lluvia de esquirlas", "una cisterna crecida", "una duna de brasa", "niebla de esporas", "una galería caída"],
+    d: [
+      "Brinevane — pesca y acero de algas en una plataforma fría",
+      "Korvath — astilleros de rompehielos en la noche larga",
+      "Harrowen — archivos de turba y mástiles de radio en la niebla",
+      "Veldthain — motores de grano y silos de viento",
+      "Nimrel — esclusas y relojería",
+      "Cindralor — vidrio de fundición y calor de horno",
+      "Lumenfeld — talleres de lentes en la altura",
+      "Mariselle — tintes de río y química de aromas",
+      "Solenne — sal solar y bancales",
+      "Pyrentha — vetas de cobre y hornos de cerámica",
+      "Ashenholt — molinos de resina y el gremio de arcos",
+      "Calderune — fraguas geotérmicas en piedra negra"
+    ],
+    ev: {
+      1: "El Lantern Cache se abre en el Glasswarren. El campo se dispersa.",
+      2: "Día {day}, mañana. La luz cruza el cristal.",
+      3: "Día {day}, noche. El warren se enfría.",
+      4: "{a} y {b} comparten la guardia.",
+      5: "{a} hiere a {b}.",
+      6: "{a} derriba a {b}.",
+      7: "{a} cae en {h}.",
+      8: "{h} se lleva a {a}.",
+      9: "{a} encuentra una despensa.",
+      10: "Un suministro pagado llega a {a}.",
+      11: "{a} se vuelve contra {b}.",
+      12: "{a} se queda a la sombra.",
+      13: "{a} quita una ración a {b}.",
+      14: "Fin del día {day}. Caídos: {list}.",
+      15: "{a} de {d} es quien queda en pie. Derribos: {k}.",
+      16: "El warren se cierra. {a} no sale."
+    }
+  },
+  fr: {
+    mast: "Gazette du Pale Seat", title: "The Lantern Cull",
+    blurb: "Chaque année le Pale Seat de l'Aurelian Compact appelle deux jeunes de chaque district dans le Glasswarren. Misez vos points, envoyez un ravitaillement et tenez le registre.",
+    sound_on: "Son activé", sound_off: "Son coupé", debug: "Déboguer",
+    season: "Saison", points: "Points", alive: "Encore debout", seed: "Graine",
+    tabcull: "Cull", tabrecords: "Registres", tabbets: "Paris",
+    useseed: "Utiliser la graine", begin: "Ouvrir le Glasswarren", next: "Saison suivante", step: "Phase suivante",
+    daybtn: "Jour suivant", runall: "Jusqu'à la fin",
+    slip: "Bulletin", pick: "Choisissez un participant et la mise.",
+    market: "Marché", outright: "Vainqueur sec", top3: "Trois premiers", survive: "Passe le jour",
+    dayn: "Jour", stake: "Mise", place: "Miser", openbets: "Paris ouverts",
+    sponsor: "Envoyer un ravitaillement", reroll: "Retirer le champ",
+    hof: "Vainqueurs", districts: "Districts", past: "Culls passées", bethist: "Historique des paris",
+    back: "Retour au présent", replay: "Rejouer",
+    expected_help: "Qu'attendiez-vous ?", download_debug: "Télécharger le rapport de débogage",
+    crash: "La visite précédente ne s'est pas terminée correctement.", crashdl: "Télécharger le rapport de plantage", dismiss: "Fermer",
+    stale: "Une version plus récente est sur main. Rechargez la page la plus récente.",
+    aboutsum: "Sur le Compact",
+    about: "Halcyon Spire abrite le Pale Seat. Douze districts envoient une paire dans le Glasswarren pour la Lantern Cull. Le registre garde chaque vainqueur. Les points sont les vôtres et restent dans ce navigateur.",
+    none: "Rien ici pour l'instant.", won: "gagné", lost: "perdu", open: "ouvert",
+    wins: "Victoires", best: "Meilleur", seasons_n: "Saisons",
+    morning: "matin", night: "nuit", with: "avec",
+    rating: "valeur", kills: "mises à terre", odds: "cote", fallen: "tombé", day: "Jour",
+    err2: "Ce n'est pas possible pour le moment.", err3: "Pas assez de points.", err4: "Ce participant ne peut pas accepter cela.",
+    err5: "Le livre ne prend pas ce pari.", err7: "L'enregistrement sauvé n'a pas pu être lu.",
+    armed: "Un ravitaillement est prêt pour la phase suivante.",
+    winner: "Le Pale Seat inscrit {a} de {d}.",
+    haz: ["", "une bouche de givre", "une pluie d'éclats", "une citerne en crue", "une dune de braise", "une brume de spores", "une galerie effondrée"],
+    d: [
+      "Brinevane — pêches et acier d'algues sur un plateau froid",
+      "Korvath — chantiers de brise-glace dans la longue nuit",
+      "Harrowen — archives de tourbe et mâts radio dans le brouillard",
+      "Veldthain — moulins à grain et silos de vent",
+      "Nimrel — écluses et horlogerie",
+      "Cindralor — verre de fonderie et chaleur de four",
+      "Lumenfeld — ateliers de lentilles en altitude",
+      "Mariselle — teintures de rivière et chimie des parfums",
+      "Solenne — sel solaire et terrasses",
+      "Pyrentha — filons de cuivre et fours de céramique",
+      "Ashenholt — moulins à résine et la guilde des arcs",
+      "Calderune — forges géothermiques dans la pierre noire"
+    ],
+    ev: {
+      1: "Le Lantern Cache s'ouvre dans le Glasswarren. Le champ se disperse.",
+      2: "Jour {day}, matin. La lumière traverse le verre.",
+      3: "Jour {day}, nuit. Le warren se refroidit.",
+      4: "{a} et {b} partagent le guet.",
+      5: "{a} blesse {b}.",
+      6: "{a} abat {b}.",
+      7: "{a} est pris par {h}.",
+      8: "{h} emporte {a}.",
+      9: "{a} trouve une cache de rations.",
+      10: "Un ravitaillement payé atteint {a}.",
+      11: "{a} se retourne contre {b}.",
+      12: "{a} reste à l'ombre.",
+      13: "{a} prend une ration à {b}.",
+      14: "Fin du jour {day}. Tombés : {list}.",
+      15: "{a} de {d} est le dernier debout. Mises à terre : {k}.",
+      16: "Le warren se scelle. {a} n'en sort pas."
+    }
+  }
+};
+const FLAGS = {
+  "en-GB": '<svg class="flag" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" fill="#012169"/><path d="M0 0 L60 36 M60 0 L0 36" stroke="#fff" stroke-width="8"/><path d="M0 0 L60 36 M60 0 L0 36" stroke="#C8102E" stroke-width="4"/><path d="M30 0 V36 M0 18 H60" stroke="#fff" stroke-width="14"/><path d="M30 0 V36 M0 18 H60" stroke="#C8102E" stroke-width="8"/></svg>',
+  de: '<svg class="flag" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="12" fill="#000"/><rect y="12" width="60" height="12" fill="#DD0000"/><rect y="24" width="60" height="12" fill="#FFCE00"/></svg>',
+  es: '<svg class="flag" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" fill="#C60B1E"/><rect y="9" width="60" height="18" fill="#FFC400"/></svg>',
+  fr: '<svg class="flag" viewBox="0 0 60 36" aria-hidden="true"><rect width="20" height="36" fill="#0055A4"/><rect x="20" width="20" height="36" fill="#fff"/><rect x="40" width="20" height="36" fill="#EF4135"/></svg>'
+};
+const $ = (id) => document.getElementById(id);
+let lang = localStorage.getItem("cull.lang") || "en-GB";
+if (!STR[lang]) lang = "en-GB";
+let soundOn = localStorage.getItem("cull.sound") !== "0";
+let ada = null;
+let selected = 0;
+let view = "cull";
+let replayIndex = 0;
+let timer = 0;
+let audioCtx = null;
+let fatal = false;
+const unknownImports = [];
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const store = sessionStorage;
+
+function t(key) { return (STR[lang] && STR[lang][key]) || STR["en-GB"][key] || key; }
+function pack() { return STR[lang] || STR["en-GB"]; }
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.title = t("title");
+  $("sound").textContent = soundOn ? t("sound_on") : t("sound_off");
+  $("sound").setAttribute("aria-pressed", soundOn ? "true" : "false");
+  document.querySelectorAll("#langs button").forEach((b) => {
+    b.setAttribute("aria-pressed", b.dataset.lang === lang ? "true" : "false");
+  });
+  localStorage.setItem("cull.lang", lang);
+  if (ada) refresh();
+}
+function flagButton(code, label) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.lang = code;
+  b.innerHTML = FLAGS[code] + " " + label;
+  b.setAttribute("aria-label", label);
+  b.addEventListener("click", () => { lang = code; applyLang(); });
+  return b;
+}
+[["en-GB", "English"], ["de", "Deutsch"], ["es", "Español"], ["fr", "Français"]].forEach(([c, n]) => {
+  $("langs").appendChild(flagButton(c, n));
+});
+
+function unlock() {
+  if (!audioCtx) audioCtx = new AudioContext();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+}
+function beep(freq, dur, gain) {
+  if (!soundOn || !audioCtx || document.hidden) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.frequency.value = freq;
+  o.type = "sine";
+  g.gain.value = gain;
+  o.connect(g);
+  g.connect(audioCtx.destination);
+  const now = audioCtx.currentTime;
+  g.gain.setValueAtTime(gain, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  o.start(now);
+  o.stop(now + dur);
+}
+$("sound").addEventListener("click", () => {
+  unlock();
+  soundOn = !soundOn;
+  localStorage.setItem("cull.sound", soundOn ? "1" : "0");
+  applyLang();
+});
+addEventListener("pointerdown", unlock);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && audioCtx) audioCtx.suspend();
+});
+
+function u32(n) { return n >>> 0; }
+function nameOf(id) {
+  if (!ada || id < 1) return "";
+  const n = ada.aa_name_len(id);
+  let s = "";
+  for (let i = 1; i <= n; i++) s += String.fromCharCode(ada.aa_name_byte(id, i) & 255);
+  return s;
+}
+function distOf(d) {
+  const n = ada.aa_dist_len(d);
+  let s = "";
+  for (let i = 1; i <= n; i++) s += String.fromCharCode(ada.aa_dist_byte(d, i) & 255);
+  return s;
+}
+function histName(i) {
+  const n = ada.aa_hist_len(i);
+  let s = "";
+  for (let k = 1; k <= n; k++) s += String.fromCharCode(ada.aa_hist_byte(i, k) & 255);
+  return s;
+}
+function vicName(i) {
+  const n = ada.aa_vic_len(i);
+  let s = "";
+  for (let k = 1; k <= n; k++) s += String.fromCharCode(ada.aa_vic_byte(i, k) & 255);
+  return s;
+}
+function oddsText(m) {
+  const whole = Math.floor(m / 1000);
+  const frac = String(m % 1000).padStart(3, "0").slice(0, 2);
+  return whole + "." + frac;
+}
+function fill(s, map) {
+  return s.replace(/\{(\w+)\}/g, (_, k) => map[k] == null ? "" : String(map[k]));
+}
+function errText(code) {
+  if (code === 2) return t("err2");
+  if (code === 3) return t("err3");
+  if (code === 4) return t("err4");
+  if (code === 5) return t("err5");
+  if (code === 7) return t("err7");
+  return "";
+}
+function setStatus(text) { $("status").textContent = text || ""; }
+
+function eventLine(i) {
+  const code = ada.aa_event(i, 1);
+  const a = ada.aa_event(i, 2);
+  const b = ada.aa_event(i, 3);
+  const n = ada.aa_event(i, 4);
+  const day = ada.aa_event(i, 5);
+  const p = pack();
+  const haz = (p.haz && p.haz[n]) || "";
+  let list = "";
+  if (code === 14) {
+    const names = [];
+    const count = ada.aa_fallen_count(day);
+    for (let k = 1; k <= count; k++) names.push(nameOf(ada.aa_fallen(day, k)));
+    list = names.length ? names.join(", ") : "—";
+  }
+  const template = (p.ev && p.ev[code]) || "";
+  let text = fill(template, {
+    a: nameOf(a), b: nameOf(b), day: day, n: n, k: n, h: haz, d: distOf(b), list: list
+  });
+  if (code === 11 && n > 0) text += " (" + n + ")";
+  if (code === 12 && n > 0) text = fill("{a} · {h}", { a: nameOf(a), h: haz });
+  return { code, text };
+}
+
+function bytesToB64(bytes) {
+  let s = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(s);
+}
+function persist() {
+  if (!ada || ada.aa_viewing()) return;
+  const n = ada.aa_export_len();
+  const bytes = new Uint8Array(n);
+  for (let i = 0; i < n; i++) bytes[i] = ada.aa_export_byte(i + 1) & 255;
+  localStorage.setItem(KEY, bytesToB64(bytes));
+}
+function restore() {
+  const raw = localStorage.getItem(KEY);
+  if (!raw) return false;
+  let bin;
+  try { bin = atob(raw); } catch (e) { return false; }
+  ada.aa_import_begin();
+  for (let i = 0; i < bin.length; i++) {
+    if (ada.aa_import_byte(i + 1, bin.charCodeAt(i)) !== 0) return false;
+  }
+  return ada.aa_import_end() === 0;
+}
+function stopRun() {
+  if (timer) { clearTimeout(timer); timer = 0; }
+}
+function randomSeed() {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0];
+}
+
+function refresh() {
+  if (!ada) return;
+  const p = pack();
+  const started = ada.aa_started() === 1;
+  const finished = ada.aa_finished() === 1;
+  const viewing = ada.aa_viewing() === 1;
+  const phase = ada.aa_phase();
+  const day = ada.aa_day();
+  $("season").textContent = String(ada.aa_season());
+  $("points").textContent = ada.aa_points().toLocaleString(lang);
+  $("alive").textContent = String(ada.aa_alive());
+  if (document.activeElement !== $("seed")) $("seed").value = String(u32(ada.aa_seed()));
+  $("reroll").textContent = t("reroll") + " (" + ada.aa_cost_reroll() + ")";
+  $("sponsor").textContent = t("sponsor") + " (" + ada.aa_cost_sponsor() + ")";
+  const locked = started || viewing;
+  $("useseed").disabled = (started && !finished) || viewing || ada.aa_open_bets() > 0;
+  $("reroll").disabled = locked || finished || ada.aa_open_bets() > 0 || ada.aa_points() < ada.aa_cost_reroll();
+  $("begin").disabled = viewing || (started && !finished);
+  $("begin").hidden = viewing;
+  $("begin").textContent = finished && !viewing ? t("next") : t("begin");
+  $("step").disabled = !started || finished || viewing;
+  $("daybtn").disabled = !started || finished || viewing;
+  $("runall").disabled = !started || finished || viewing;
+  $("sponsor").disabled = !started || finished || viewing || selected < 1 || ada.aa_tribute(selected, 7) !== 1;
+  $("place").disabled = locked || finished || selected < 1;
+  $("market").disabled = locked || finished;
+  $("stake").disabled = locked || finished;
+  if (!started || finished) {
+    $("phase").textContent = finished && !viewing ? "" : "";
+  }
+  const part = phase === 0 ? "" : (phase % 2 === 0 ? t("night") : t("morning"));
+  $("phase").textContent = phase === 0 ? "" : (t("day") + " " + day + " · " + part);
+  $("replay").hidden = !viewing;
+  if (viewing) {
+    $("replaytext").textContent = t("replay") + " · " + t("season") + " " + ada.aa_history(replayIndex, 1);
+  }
+  const win = $("winner");
+  const winner = ada.aa_winner();
+  if (finished && winner > 0) {
+    win.hidden = false;
+    win.textContent = fill(t("winner"), { a: nameOf(winner), d: distOf(ada.aa_tribute(winner, 1)) });
+  } else win.hidden = true;
+  const recap = $("recap");
+  if (phase % 2 === 0 && day >= 1 && ada.aa_fallen_count(day) > 0) {
+    const names = [];
+    const count = ada.aa_fallen_count(day);
+    for (let k = 1; k <= count; k++) names.push(nameOf(ada.aa_fallen(day, k)));
+    recap.hidden = false;
+    recap.textContent = t("day") + " " + day + " · " + t("fallen") + ": " + names.join(", ");
+  } else recap.hidden = true;
+  const grid = $("grid");
+  grid.replaceChildren();
+  const total = ada.aa_tribute_count();
+  for (let i = 1; i <= total; i++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "card" + (ada.aa_tribute(i, 7) ? "" : " dead") + (i === selected ? " sel" : "");
+    const who = document.createElement("div");
+    who.className = "who";
+    who.textContent = nameOf(i);
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const district = ada.aa_tribute(i, 1);
+    const ally = ada.aa_tribute(i, 11);
+    let line = distOf(district) + " · " + t("rating") + " " + ada.aa_tribute(i, 5);
+    if (started) line += " · " + ada.aa_tribute(i, 6);
+    if (ada.aa_tribute(i, 8) > 0) line += " · " + t("kills") + " " + ada.aa_tribute(i, 8);
+    if (ally > 0) line += " · " + t("with") + " " + nameOf(ally);
+    if (!ada.aa_tribute(i, 7) && ada.aa_tribute(i, 13) > 0) line += " · " + t("fallen") + " " + ada.aa_tribute(i, 13);
+    if (!started && !finished && !viewing) {
+      line += " · " + t("odds") + " " + oddsText(ada.aa_odds(i, 1, 1));
+    }
+    meta.textContent = line;
+    const flavour = document.createElement("div");
+    flavour.className = "meta";
+    flavour.textContent = (p.d && p.d[district - 1]) || "";
+    b.append(who, meta, flavour);
+    b.addEventListener("click", () => { selected = i; refresh(); });
+    grid.appendChild(b);
+  }
+  const log = $("log");
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.replaceChildren();
+  const count = ada.aa_event_count();
+  for (let i = 1; i <= count; i++) {
+    const ev = eventLine(i);
+    const para = document.createElement("p");
+    para.className = "entry" + (ev.code === 2 || ev.code === 3 ? " mark" : "") + (ev.code === 14 ? " recap" : "");
+    para.textContent = ev.text;
+    log.appendChild(para);
+  }
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  const market = Number($("market").value);
+  $("daylab").hidden = market !== 3;
+  const quote = $("quote");
+  if (selected > 0 && !started && !finished && !viewing) {
+    const day = Number($("dayn").value);
+    const m = ada.aa_odds(selected, market, market === 3 ? day : 1);
+    quote.textContent = nameOf(selected) + " · " + t("odds") + " " + oddsText(m);
+  } else quote.textContent = "";
+  const open = $("openbets");
+  open.replaceChildren();
+  const bets = ada.aa_bet_count();
+  let any = false;
+  for (let i = 1; i <= bets; i++) {
+    if (ada.aa_bet(i, 7) !== 1) continue;
+    any = true;
+    const para = document.createElement("p");
+    para.textContent = betName(i) + " · " + ada.aa_bet(i, 5) + " @ " + oddsText(ada.aa_bet(i, 6));
+    open.appendChild(para);
+  }
+  if (!any) open.textContent = t("none");
+  renderRecords();
+  renderBets();
+}
+
+function renderRecords() {
+  const victors = $("victors");
+  victors.replaceChildren();
+  const vc = ada.aa_victor_count();
+  if (vc === 0) victors.textContent = t("none");
+  else {
+    const table = document.createElement("table");
+    for (let i = vc; i >= 1; i--) {
+      const tr = document.createElement("tr");
+      const cells = [vicName(i), distOf(ada.aa_victor(i, 1)), String(ada.aa_victor(i, 2)), String(ada.aa_victor(i, 3))];
+      cells.forEach((text) => {
+        const td = document.createElement("td");
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+      table.appendChild(tr);
+    }
+    victors.appendChild(table);
+  }
+  const districts = $("districts");
+  districts.replaceChildren();
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+  [t("districts"), t("wins"), t("best"), t("seasons_n")].forEach((text) => {
+    const th = document.createElement("th");
+    th.textContent = text;
+    head.appendChild(th);
+  });
+  table.appendChild(head);
+  for (let d = 1; d <= ada.aa_district_count(); d++) {
+    const tr = document.createElement("tr");
+    [distOf(d) + " — " + ((pack().d[d - 1] || "").split(" — ").slice(1).join(" — ")),
+      String(ada.aa_district(d, 1)), String(ada.aa_district(d, 2)), String(ada.aa_district(d, 3))
+    ].forEach((text) => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  }
+  districts.appendChild(table);
+  const past = $("past");
+  past.replaceChildren();
+  const hc = ada.aa_history_count();
+  if (hc === 0) past.textContent = t("none");
+  for (let i = hc; i >= 1; i--) {
+    const row = document.createElement("div");
+    row.className = "row";
+    const span = document.createElement("span");
+    span.textContent = t("season") + " " + ada.aa_history(i, 1) + " · " + histName(i) + " · " + distOf(ada.aa_history(i, 2)) + " · " + t("kills") + " " + ada.aa_history(i, 3);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = t("replay");
+    btn.addEventListener("click", () => {
+      stopRun();
+      const code = ada.aa_replay(i);
+      if (code !== 0) { setStatus(errText(code)); return; }
+      replayIndex = i;
+      view = "cull";
+      showView();
+      refresh();
+    });
+    row.append(span, btn);
+    past.appendChild(row);
+  }
+}
+
+function marketName(m) {
+  if (m === 1) return t("outright");
+  if (m === 2) return t("top3");
+  return t("survive");
+}
+function renderBets() {
+  const box = $("bethist");
+  box.replaceChildren();
+  const n = ada.aa_bet_count();
+  if (n === 0) { box.textContent = t("none"); return; }
+  const table = document.createElement("table");
+  for (let i = n; i >= 1; i--) {
+    const tr = document.createElement("tr");
+    const open = ada.aa_bet(i, 7) === 1;
+    const won = ada.aa_bet(i, 8) === 1;
+    const result = open ? t("open") : (won ? t("won") : t("lost"));
+    [String(ada.aa_bet(i, 1)), betName(i), marketName(ada.aa_bet(i, 3)),
+      String(ada.aa_bet(i, 5)), oddsText(ada.aa_bet(i, 6)), result
+    ].forEach((text) => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  }
+  box.appendChild(table);
+}
+function betName(i) {
+  const n = ada.aa_bet_len(i);
+  let s = "";
+  for (let k = 1; k <= n; k++) s += String.fromCharCode(ada.aa_bet_byte(i, k) & 255);
+  return s || ("#" + ada.aa_bet(i, 2));
+}
+
+function showView() {
+  $("cullview").hidden = view !== "cull";
+  $("recordsview").hidden = view !== "records";
+  $("betsview").hidden = view !== "bets";
+  $("tabcull").setAttribute("aria-pressed", view === "cull" ? "true" : "false");
+  $("tabrecords").setAttribute("aria-pressed", view === "records" ? "true" : "false");
+  $("tabbets").setAttribute("aria-pressed", view === "bets" ? "true" : "false");
+}
+function setView(next) { view = next; showView(); if (ada) refresh(); }
+$("tabcull").addEventListener("click", () => setView("cull"));
+$("tabrecords").addEventListener("click", () => setView("records"));
+$("tabbets").addEventListener("click", () => setView("bets"));
+
+function after(code, okSound) {
+  if (code !== 0 && code !== 1) { setStatus(errText(code)); refresh(); return false; }
+  setStatus(code === 1 ? "" : "");
+  persist();
+  refresh();
+  if (okSound) beep(okSound, 0.05, 0.03);
+  return true;
+}
+$("useseed").addEventListener("click", () => {
+  unlock();
+  stopRun();
+  const n = Number($("seed").value);
+  if (!Number.isFinite(n) || n < 0) { setStatus(t("err2")); return; }
+  after(ada.aa_set_seed(n >>> 0), 440);
+});
+$("reroll").addEventListener("click", () => {
+  unlock();
+  stopRun();
+  after(ada.aa_reroll(), 420);
+});
+$("begin").addEventListener("click", () => {
+  unlock();
+  if (ada.aa_finished() === 1 && ada.aa_viewing() !== 1) {
+    after(ada.aa_set_seed(randomSeed()), 440);
+    return;
+  }
+  after(ada.aa_begin(), 520);
+});
+function stepOnce() {
+  const before = ada.aa_alive();
+  const code = ada.aa_step();
+  if (code !== 0 && code !== 1) { setStatus(errText(code)); return code; }
+  persist();
+  refresh();
+  if (ada.aa_finished()) beep(660, 0.14, 0.04);
+  else if (ada.aa_alive() < before) beep(170, 0.12, 0.05);
+  else beep(480, 0.04, 0.025);
+  return code;
+}
+$("step").addEventListener("click", () => { unlock(); stopRun(); stepOnce(); });
+$("daybtn").addEventListener("click", () => {
+  unlock();
+  stopRun();
+  const before = ada.aa_alive();
+  const code = ada.aa_run_day();
+  if (code !== 0 && code !== 1) { setStatus(errText(code)); return; }
+  persist();
+  refresh();
+  if (ada.aa_finished()) beep(660, 0.14, 0.04);
+  else if (ada.aa_alive() < before) beep(170, 0.1, 0.04);
+});
+$("runall").addEventListener("click", () => {
+  unlock();
+  stopRun();
+  const delay = reduced ? 0 : 280;
+  if (delay === 0) {
+    for (let i = 0; i < 40 && ada.aa_finished() !== 1; i++) ada.aa_step();
+    persist();
+    refresh();
+    if (ada.aa_finished()) beep(660, 0.14, 0.04);
+    return;
+  }
+  const tick = () => {
+    if (ada.aa_finished() === 1) return;
+    const code = stepOnce();
+    if (code === 1 || ada.aa_finished() === 1) return;
+    timer = setTimeout(tick, delay);
+  };
+  tick();
+});
+$("sponsor").addEventListener("click", () => {
+  unlock();
+  const code = ada.aa_sponsor(selected);
+  if (code !== 0) { setStatus(errText(code)); return; }
+  setStatus(t("armed"));
+  persist();
+  refresh();
+  beep(640, 0.08, 0.03);
+});
+$("place").addEventListener("click", () => {
+  unlock();
+  const market = Number($("market").value);
+  const day = Number($("dayn").value);
+  const stake = Number($("stake").value);
+  const code = ada.aa_place_bet(selected, market, market === 3 ? day : 0, stake | 0);
+  if (!after(code, 500)) return;
+});
+$("market").addEventListener("change", refresh);
+$("replayback").addEventListener("click", () => {
+  ada.aa_end_replay();
+  replayIndex = 0;
+  refresh();
+});
+
+function env() {
+  return {
+    browser: navigator.userAgent,
+    language: lang,
+    viewport: [innerWidth, innerHeight],
+    reduced_motion: reduced,
+    sound: soundOn,
+    unknown_imports: unknownImports.slice()
+  };
+}
+function actionLog() {
+  const out = [];
+  const n = ada.aa_action_count();
+  for (let i = 1; i <= n; i++) {
+    out.push({ code: ada.aa_action(i, 1), a: ada.aa_action(i, 2), b: ada.aa_action(i, 3), n: ada.aa_action(i, 4) });
+  }
+  return out;
+}
+function eventLog() {
+  const out = [];
+  const n = ada.aa_event_count();
+  for (let i = 1; i <= n; i++) {
+    out.push({
+      code: ada.aa_event(i, 1), a: ada.aa_event(i, 2), b: ada.aa_event(i, 3),
+      n: ada.aa_event(i, 4), day: ada.aa_event(i, 5)
+    });
+  }
+  return out;
+}
+function report(testKey, expected) {
+  const line = ada.aa_error_line();
+  const winner = ada.aa_winner();
+  return {
+    schema: "poncelet-report",
+    schema_version: "v1",
+    stamp: STAMP,
+    seeds: { cull: u32(ada.aa_seed()) },
+    test_key: testKey,
+    expected: expected || "",
+    action_log: actionLog(),
+    state_hash: String(u32(ada.aa_hash())),
+    events: eventLog(),
+    events_dropped: 0,
+    errors: line ? [{ kind: "last_chance", file: "ada", line: line }] : [],
+    environment: env(),
+    custom: {
+      season: ada.aa_season(),
+      points: ada.aa_points(),
+      winner: winner,
+      district: winner ? ada.aa_tribute(winner, 1) : 0,
+      sim_hash: String(u32(ada.aa_sim_hash()))
+    }
+  };
+}
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+function fileName(side) {
+  const safe = STAMP.replace(/[^A-Za-z0-9._-]+/g, "_");
+  return "lantern-cull-" + side + "-" + (ada ? u32(ada.aa_seed()) : "0") + "-" + safe + ".json";
+}
+function openDebug() {
+  stopRun();
+  $("expect").hidden = false;
+  $("expected").focus();
+}
+$("debug").addEventListener("click", openDebug);
+addEventListener("keydown", (ev) => {
+  if (ev.key !== "F9") return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(ev.target.tagName)) return;
+  ev.preventDefault();
+  openDebug();
+});
+$("expected").addEventListener("input", () => {
+  $("expectgo").disabled = $("expected").value.trim().length === 0;
+});
+$("expectgo").disabled = true;
+$("expectgo").addEventListener("click", () => {
+  const text = JSON.stringify(report("f9", $("expected").value.trim()), null, 1);
+  download(fileName("f9"), text);
+});
+
+const crashedBefore = store.getItem("cull.clean") === "0";
+store.setItem("cull.clean", "0");
+addEventListener("pagehide", () => { if (!fatal) store.setItem("cull.clean", "1"); });
+if (crashedBefore) $("crash").hidden = false;
+$("crashhide").addEventListener("click", () => { $("crash").hidden = true; });
+function showCrash(text) {
+  fatal = true;
+  store.setItem("cull.crash", text);
+  $("crash").hidden = false;
+  $("crashdl").onclick = () => download(fileName("crash"), text);
+}
+if (crashedBefore) {
+  const savedCrash = store.getItem("cull.crash") || "{}";
+  $("crashdl").onclick = () => download(fileName("crash"), savedCrash);
+}
+
+fetch("version.txt", { cache: "no-store" }).then((r) => r.ok ? r.text() : "").then((text) => {
+  if (text.trim() && text.trim() !== STAMP) $("stale").hidden = false;
+}).catch(() => {});
+const host = location.hostname;
+if (host.endsWith("github.io") || host.endsWith("githack.com")) {
+  fetch("https://raw.githubusercontent.com/RobertBoettcherSF/ada-arena-sim/main/dist/version.txt", { cache: "no-store" })
+    .then((r) => r.ok ? r.text() : "")
+    .then((text) => { if (text.trim() && text.trim() !== STAMP) $("stale").hidden = false; })
+    .catch(() => {});
+}
+
+const imports = {
+  env: new Proxy({
+    aa_host_crash(addr, line) {
+      let file = "";
+      try {
+        const mem = new Uint8Array(ada.memory.buffer);
+        for (let i = addr; addr && i < mem.length && mem[i] && file.length < 160; i++) {
+          file += String.fromCharCode(mem[i]);
+        }
+      } catch (e) { file = ""; }
+      const obj = report("crash", "");
+      obj.errors = [{ kind: "last_chance", file: file || "unknown", line: line }];
+      const text = JSON.stringify(obj, null, 1);
+      showCrash(text);
+      download(fileName("crash"), text);
+      throw new Error("last chance " + file + ":" + line);
+    }
+  }, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      return () => {
+        unknownImports.push(String(prop));
+        console.warn("unknown wasm import", prop);
+        return 0;
+      };
+    }
+  })
+};
+
+WebAssembly.instantiate(Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)), imports).then((obj) => {
+  ada = obj.instance.exports;
+  ada.aa_init();
+  if (!restore()) {
+    const code = ada.aa_set_seed(randomSeed());
+    if (code !== 0) setStatus(errText(code));
+    persist();
+  }
+  applyLang();
+  showView();
+  refresh();
+}).catch((err) => {
+  setStatus(String(err));
+});
+applyLang();
+</script>
+</body>
+</html>

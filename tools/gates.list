@@ -1,0 +1,3 @@
+native	./run-tests.sh
+docs	sh tools/check_docs.sh
+clean	node tools/check_clean.mjs
